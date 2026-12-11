@@ -2,7 +2,9 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -13,6 +15,8 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
     public String deadline;
     public TaskStatus status;
     private TaskState state;
+    private TaskCategory category;
+    private List<TaskTag> tags;
 
     public Task(String title, String description, String deadline, TaskStatus status) {
         this.id = UUID.randomUUID().toString();
@@ -21,6 +25,8 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
         this.description = description;
         this.status = status;
         this.state = (status == TaskStatus.DONE) ? new DoneState() : new TodoState();
+        this.category = TaskCategoryFactory.getCategory("Загальне");
+        this.tags = new ArrayList<>();
     }
 
     public TaskState getState() {
@@ -44,6 +50,31 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
 
     public String getStateName() {
         return getState().getName();
+    }
+
+    public TaskCategory getCategory() {
+        if (category == null) {
+            category = TaskCategoryFactory.getCategory("Загальне");
+        }
+        return category;
+    }
+
+    public void setCategory(String categoryName) {
+        this.category = TaskCategoryFactory.getCategory(categoryName);
+    }
+
+    public List<TaskTag> getTags() {
+        if (tags == null) {
+            tags = new ArrayList<>();
+        }
+        return tags;
+    }
+
+    public void addTag(String tagName) {
+        TaskTag tag = TaskTagFactory.getTag(tagName);
+        if (!getTags().contains(tag)) {
+            getTags().add(tag);
+        }
     }
 
     @Override

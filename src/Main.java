@@ -40,6 +40,7 @@ public class Main {
         myProject.addObserver(consoleObserver);
         myProject.addObserver(loggerObserver);
         boolean consoleNotifyOn = true;
+        TaskManagerFacade apiFacade = new TaskManagerFacade(myProject, storage, textStorage, backupManager, filename, "tasks_db.txt");
 
         boolean isRunning = true;
 
@@ -72,6 +73,9 @@ public class Main {
             System.out.println("[26] Змінити стан проєкту (Стан)");
             System.out.println("[27] Фільтрація завдань (Стратегія)");
             System.out.println("[28] Увімкнути/вимкнути сповіщення (Спостерігач)");
+            System.out.println("[29] Категорії та теги завдання (Легковаговик)");
+            System.out.println("[30] Оформити завдання через Декоратори");
+            System.out.println("[31] Робота через API-Фасад");
             System.out.print("Оберіть дію: ");
 
             String choice = scanner.nextLine().trim();
@@ -700,6 +704,137 @@ public class Main {
                         myProject.addObserver(consoleObserver);
                         consoleNotifyOn = true;
                         System.out.println("Консольні сповіщення увімкнено.");
+                    }
+                    break;
+                case "29":
+                    List<Task> fwTasks = myProject.taskRepository.getAll();
+                    if (fwTasks.isEmpty()) {
+                        System.out.println("Список порожній.");
+                        break;
+                    }
+                    for (int i = 0; i < fwTasks.size(); i++) {
+                        Task t = fwTasks.get(i);
+                        System.out.println((i + 1) + ". " + t.title + " | " + t.getCategory() + " | Теги: " + t.getTags());
+                    }
+                    System.out.print("Введіть номер завдання: ");
+                    try {
+                        int fwIndex = Integer.parseInt(scanner.nextLine()) - 1;
+                        if (fwIndex < 0 || fwIndex >= fwTasks.size()) {
+                            System.out.println("Невірний номер.");
+                            break;
+                        }
+                        Task fwTask = fwTasks.get(fwIndex);
+                        System.out.print("Категорія (Навчання / Робота / Особисте або своя): ");
+                        String catName = scanner.nextLine();
+                        if (!catName.trim().isEmpty()) {
+                            fwTask.setCategory(catName);
+                        }
+                        System.out.print("Додати тег (наприклад: ооп): ");
+                        String tagName = scanner.nextLine();
+                        if (!tagName.trim().isEmpty()) {
+                            fwTask.addTag(tagName);
+                        }
+                        System.out.println("Оновлено: " + fwTask.title + " | " + fwTask.getCategory() + " | Теги: " + fwTask.getTags());
+                        System.out.println("ID об'єкта категорії в пам'яті: " + System.identityHashCode(fwTask.getCategory()));
+                        if (!fwTask.getTags().isEmpty()) {
+                            TaskTag lastTag = fwTask.getTags().get(fwTask.getTags().size() - 1);
+                            System.out.println("ID об'єкта тега в пам'яті: " + System.identityHashCode(lastTag));
+                        }
+                        System.out.println("Усього в кеші -> категорій: " + TaskCategoryFactory.getCacheSize()
+                                + ", тегів: " + TaskTagFactory.getCacheSize());
+                    } catch (NumberFormatException e) {
+                        System.out.println("Будь ласка, введіть число.");
+                    }
+                    break;
+
+                case "30":
+                    List<Task> decTasks = myProject.taskRepository.getAll();
+                    if (decTasks.isEmpty()) {
+                        System.out.println("Список порожній.");
+                        break;
+                    }
+                    for (int i = 0; i < decTasks.size(); i++) {
+                        System.out.println((i + 1) + ". " + decTasks.get(i));
+                    }
+                    System.out.print("Оберіть номер завдання: ");
+                    try {
+                        int decIndex = Integer.parseInt(scanner.nextLine()) - 1;
+                        if (decIndex < 0 || decIndex >= decTasks.size()) {
+                            System.out.println("Невірний номер.");
+                            break;
+                        }
+                        Task baseTask = decTasks.get(decIndex);
+                        System.out.println("Оберіть декоратор:");
+                        System.out.println("[1] Позначка важливості (+5 до пріоритету)");
+                        System.out.println("[2] Індикатор дедлайну");
+                        System.out.println("[3] Призначити виконавця");
+                        System.out.println("[4] Усі три декоратори разом");
+                        System.out.print("Вибір: ");
+                        String decChoice = scanner.nextLine();
+
+                        Task decorated;
+                        if (decChoice.equals("1")) {
+                            decorated = new StarredTaskDecorator(baseTask);
+                        } else if (decChoice.equals("2")) {
+                            decorated = new DeadlineWarningDecorator(baseTask);
+                        } else if (decChoice.equals("3")) {
+                            System.out.print("Ім'я виконавця: ");
+                            decorated = new AssigneeTaskDecorator(baseTask, scanner.nextLine());
+                        } else if (decChoice.equals("4")) {
+                            System.out.print("Ім'я виконавця: ");
+                            String assignee = scanner.nextLine();
+                            decorated = new AssigneeTaskDecorator(
+                                    new DeadlineWarningDecorator(
+                                            new StarredTaskDecorator(baseTask)
+                                    ),
+                                    assignee
+                            );
+                        } else {
+                            System.out.println("Невірний вибір.");
+                            break;
+                        }
+
+                        System.out.println("До:    " + baseTask + " | пріоритет: " + baseTask.getPriorityLevel());
+                        System.out.println("Після: " + decorated + " | пріоритет: " + decorated.getPriorityLevel());
+                        logger.log("Застосовано декоратор до завдання: " + baseTask.title);
+                    } catch (NumberFormatException e) {
+                        System.out.println("Будь ласка, введіть число.");
+                    }
+                    break;
+
+                case "31":
+                    apiFacade.setProject(myProject);
+                    System.out.println("\n--- API-Фасад (TaskManagerFacade) ---");
+                    System.out.println("[1] Швидке створення завдання з категорією і тегом");
+                    System.out.println("[2] Зведена статистика проєкту");
+                    System.out.println("[3] Повне збереження (бінарне + TXT + ZIP-бекап)");
+                    System.out.print("Вибір: ");
+                    String facChoice = scanner.nextLine();
+
+                    if (facChoice.equals("1")) {
+                        System.out.print("Назва: ");
+                        String fTitle = scanner.nextLine();
+                        System.out.print("Опис: ");
+                        String fDesc = scanner.nextLine();
+                        System.out.print("Дедлайн (ДД.ММ.РРРР): ");
+                        String fDeadline = scanner.nextLine();
+                        System.out.print("Термінове? (1 - так, 2 - ні): ");
+                        boolean fUrgent = scanner.nextLine().equals("1");
+                        System.out.print("Категорія: ");
+                        String fCat = scanner.nextLine();
+                        System.out.print("Тег: ");
+                        String fTag = scanner.nextLine();
+
+                        Task created = apiFacade.quickCreateTask(fTitle, fDesc, fDeadline, fUrgent, fCat, fTag);
+                        if (created != null) {
+                            System.out.println("Створено через фасад: " + created.title + " | " + created.getCategory() + " | " + created.getTags());
+                        }
+                    } else if (facChoice.equals("2")) {
+                        System.out.println("\n" + apiFacade.getProjectSummary());
+                    } else if (facChoice.equals("3")) {
+                        apiFacade.saveAllAndBackup();
+                    } else {
+                        System.out.println("Невірний вибір.");
                     }
                     break;
                 default:
