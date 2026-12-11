@@ -2,6 +2,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.function.*;
 
 public class Main {
     public static void main(String[] args) {
@@ -41,6 +42,7 @@ public class Main {
         myProject.addObserver(loggerObserver);
         boolean consoleNotifyOn = true;
         TaskManagerFacade apiFacade = new TaskManagerFacade(myProject, storage, textStorage, backupManager, filename, "tasks_db.txt");
+        TaskConcurrencyService concurrencyService = new TaskConcurrencyService();
 
         boolean isRunning = true;
 
@@ -76,10 +78,14 @@ public class Main {
             System.out.println("[29] Категорії та теги завдання (Легковаговик)");
             System.out.println("[30] Оформити завдання через Декоратори");
             System.out.println("[31] Робота через API-Фасад");
+            System.out.println("[32] Лямбди, Stream API та функціональні інтерфейси");
+            System.out.println("[33] Паралельний аналіз завдань (3 потоки + join)");
+            System.out.println("[34] Синхронізація: до і після synchronized");
+            System.out.println("[35] Виробник-Споживач (BlockingQueue)");
             System.out.print("Оберіть дію: ");
 
             String choice = scanner.nextLine().trim();
-
+            try {
             switch (choice) {
                 case "1":
                     showTasksPaginated(myProject, scanner);
@@ -837,10 +843,53 @@ public class Main {
                         System.out.println("Невірний вибір.");
                     }
                     break;
+                case "32":
+                    apiFacade.setProject(myProject);
+
+                    Supplier<Task> defaultTaskSupplier = () ->
+                            new RegularTask("Автозавдання", "Створено через Supplier", "30.12.2026", TaskStatus.TODO);
+                    Task ensured = myProject.findOrCreateTask("Автозавдання", defaultTaskSupplier);
+                    System.out.println("\nSupplier (знайдено або створено): " + ensured.title);
+
+                    Predicate<Task> activeUrgent = t -> t instanceof UrgentTask && t.status != TaskStatus.DONE;
+                    List<Task> urgentActive = myProject.findByCondition(activeUrgent);
+                    System.out.println("Predicate (активні термінові, відсортовані): " + urgentActive.size() + " шт.");
+
+                    Function<Task, String> toShortInfo = t -> t.title.toUpperCase() + " (" + t.deadline + ")";
+                    System.out.println("Function (короткий список): " + myProject.extractTaskData(toShortInfo));
+
+                    System.out.println("Consumer (обхід усіх завдань):");
+                    Consumer<Task> printTask = t -> System.out.println(" - " + t.title + " | пріоритет: " + t.getPriorityLevel());
+                    myProject.applyToAllTasks(printTask);
+
+                    System.out.println("Сумарний пріоритет (reduce): " + myProject.getTotalPriorityScore());
+
+                    System.out.println("\n--- Власний @FunctionalInterface (місце 1: Project) ---");
+                    myProject.formatTasks(t -> "[Коротко] " + t.title + " -> " + t.getStateName())
+                            .forEach(System.out::println);
+
+                    System.out.println("\n--- Власний @FunctionalInterface (місце 2: TaskManagerFacade) ---");
+                    apiFacade.printCustomReport(t -> "[Звіт] " + t.deadline + " | " + t.getTaskType() + " | " + t.title);
+                    break;
+
+                case "33":
+                    concurrencyService.runParallelAnalysis(myProject.taskRepository.getAll());
+                    break;
+
+                case "34":
+                    concurrencyService.demonstrateSynchronization();
+                    break;
+
+                case "35":
+                    concurrencyService.runProducerConsumerDemo(myProject.taskRepository.getAll());
+                    break;
                 default:
                     System.out.println("Невідома команда. Спробуйте ще раз.");
                     break;
 
+            }
+            } catch (Exception e) {
+                System.out.println("Некоректний ввід або помилка виконання. Спробуйте ще раз.");
             }
 
         }

@@ -102,20 +102,8 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
         return this.title.compareToIgnoreCase(other.title);
     }
 
-    public static Comparator<Task> BY_TITLE = new Comparator<Task>() {
-        @Override
-        public int compare(Task t1, Task t2) {
-            return t1.title.compareToIgnoreCase(t2.title);
-        }
-    };
-
-    public static Comparator<Task> BY_PRIORITY = new Comparator<Task>() {
-        @Override
-        public int compare(Task t1, Task t2) {
-            return Integer.compare(t2.getPriorityLevel(), t1.getPriorityLevel());
-        }
-    };
-
+    public static Comparator<Task> BY_TITLE = (t1, t2) -> t1.title.compareToIgnoreCase(t2.title);
+    public static Comparator<Task> BY_PRIORITY = (t1, t2) -> Integer.compare(t2.getPriorityLevel(), t1.getPriorityLevel());
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

@@ -37,6 +37,13 @@ public class TaskManagerFacade {
         return task;
     }
 
+    public void printCustomReport(TaskFormatter formatter) {
+        project.taskRepository.getAll().stream()
+                .sorted()
+                .map(formatter::format)
+                .forEach(System.out::println);
+    }
+
     public void saveAllAndBackup() {
         storage.saveProject(project, binFile);
         textStorage.saveProjectToText(project, txtFile);
@@ -48,11 +55,13 @@ public class TaskManagerFacade {
         int total = project.taskRepository.getAll().size();
         int urgentCount = project.filterTasks(new UrgentFilterStrategy()).size();
         int incompleteCount = project.filterTasks(new IncompleteFilterStrategy()).size();
+        int totalPriority = project.getTotalPriorityScore();
         return "Проєкт: " + project.name +
                 "\nСтан проєкту: " + project.getStateName() +
                 "\nУсього завдань: " + total +
                 "\nТермінових: " + urgentCount +
                 "\nНевиконаних: " + incompleteCount +
+                "\nСумарний бал пріоритету (reduce): " + totalPriority +
                 "\nУ кеші категорій (Flyweight): " + TaskCategoryFactory.getCacheSize() +
                 "\nУ кеші тегів (Flyweight): " + TaskTagFactory.getCacheSize();
     }

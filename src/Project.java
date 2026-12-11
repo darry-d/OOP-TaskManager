@@ -1,5 +1,10 @@
 import java.io.Serializable;
 import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class Project implements Serializable, Iterable<Task> {
     public String name;
@@ -40,9 +45,7 @@ public class Project implements Serializable, Iterable<Task> {
         this.state = new ActiveProjectState();
         this.observers = new ArrayList<>();
 
-        for (Task t : original.taskRepository.getAll()) {
-            this.addTask(t.cloneTask());
-        }
+        original.taskRepository.getAll().forEach(t -> this.addTask(t.cloneTask()));
     }
 
     public ProjectState getState() {
@@ -86,9 +89,7 @@ public class Project implements Serializable, Iterable<Task> {
     }
 
     public void notifyObservers(String event, Task task) {
-        for (ProjectObserver observer : getObservers()) {
-            observer.onTaskEvent(event, task);
-        }
+        getObservers().forEach(observer -> observer.onTaskEvent(event, task));
     }
 
     public void addTask(Task task) {
@@ -120,9 +121,10 @@ public class Project implements Serializable, Iterable<Task> {
         urgentQueue.remove(taskToRemove);
 
         uniqueDeadlines.clear();
-        for (Task t : taskRepository.getAll()) {
-            uniqueDeadlines.add(t.deadline);
-        }
+        taskRepository.getAll().stream()
+                .map(t -> t.deadline)
+                .forEach(uniqueDeadlines::add);
+
         notifyObservers("Видалено завдання", taskToRemove);
     }
 
@@ -138,17 +140,52 @@ public class Project implements Serializable, Iterable<Task> {
         }
         notifyObservers("Змінено стан (" + task.getStateName() + ")", task);
     }
+
     public List<Task> filterTasks(FilterStrategy strategy) {
         return strategy.filter(taskRepository.getAll());
     }
 
+    public List<String> formatTasks(TaskFormatter formatter) {
+        return taskRepository.getAll().stream()
+                .map(formatter::format)
+                .collect(Collectors.toList());
+    }
+
+    public List<Task> findByCondition(Predicate<Task> condition) {
+        return taskRepository.getAll().stream()
+                .filter(condition)
+                .sorted(Task.BY_TITLE)
+                .collect(Collectors.toList());
+    }
+
+    public List<String> extractTaskData(Function<Task, String> mapper) {
+        return taskRepository.getAll().stream()
+                .map(mapper)
+                .collect(Collectors.toList());
+    }
+
+    public void applyToAllTasks(Consumer<Task> action) {
+        taskRepository.getAll().forEach(action);
+    }
+
+    public Task findOrCreateTask(String title, Supplier<Task> defaultSupplier) {
+        return findTaskByTitle(title).orElseGet(() -> {
+            Task created = defaultSupplier.get();
+            addTask(created);
+            return created;
+        });
+    }
+
+    public int getTotalPriorityScore() {
+        return taskRepository.getAll().stream()
+                .map(Task::getPriorityLevel)
+                .reduce(0, Integer::sum);
+    }
+
     public Optional<Task> findTaskByTitle(String title) {
-        for (Task t : taskRepository.getAll()) {
-            if (t.title.equalsIgnoreCase(title)) {
-                return Optional.of(t);
-            }
-        }
-        return Optional.empty();
+        return taskRepository.getAll().stream()
+                .filter(t -> t.title.equalsIgnoreCase(title))
+                .findFirst();
     }
 
     public Optional<Task> findTaskById(String id) {

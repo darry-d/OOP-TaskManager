@@ -1,15 +1,11 @@
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class IncompleteFilterStrategy implements FilterStrategy {
     @Override
     public List<Task> filter(List<Task> tasks) {
-        List<Task> result = new ArrayList<>();
-        for (Task t : tasks) {
-            if (t.status != TaskStatus.DONE) {
-                result.add(t);
-            }
-        }
-        return result;
+        return tasks.stream()
+                .filter(t -> t.status != TaskStatus.DONE)
+                .collect(Collectors.toList());
     }
 }

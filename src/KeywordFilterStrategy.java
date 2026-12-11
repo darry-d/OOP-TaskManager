@@ -1,5 +1,5 @@
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class KeywordFilterStrategy implements FilterStrategy {
     private final String keyword;
@@ -10,12 +10,8 @@ public class KeywordFilterStrategy implements FilterStrategy {
 
     @Override
     public List<Task> filter(List<Task> tasks) {
-        List<Task> result = new ArrayList<>();
-        for (Task t : tasks) {
-            if (t.title.toLowerCase().contains(keyword) || t.description.toLowerCase().contains(keyword)) {
-                result.add(t);
-            }
-        }
-        return result;
+        return tasks.stream()
+                .filter(t -> t.title.toLowerCase().contains(keyword) || t.description.toLowerCase().contains(keyword))
+                .collect(Collectors.toList());
     }
 }
