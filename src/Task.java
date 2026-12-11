@@ -12,6 +12,7 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
     public String description;
     public String deadline;
     public TaskStatus status;
+    private TaskState state;
 
     public Task(String title, String description, String deadline, TaskStatus status) {
         this.id = UUID.randomUUID().toString();
@@ -19,6 +20,30 @@ public abstract class Task implements Identifiable, Serializable, Comparable<Tas
         this.deadline = deadline;
         this.description = description;
         this.status = status;
+        this.state = (status == TaskStatus.DONE) ? new DoneState() : new TodoState();
+    }
+
+    public TaskState getState() {
+        if (state == null) {
+            state = (status == TaskStatus.DONE) ? new DoneState() : new TodoState();
+        }
+        return state;
+    }
+
+    public void setState(TaskState state) {
+        this.state = state;
+    }
+
+    public void nextState() {
+        getState().next(this);
+    }
+
+    public void prevState() {
+        getState().prev(this);
+    }
+
+    public String getStateName() {
+        return getState().getName();
     }
 
     @Override

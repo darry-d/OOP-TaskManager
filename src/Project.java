@@ -3,18 +3,13 @@ import java.util.*;
 
 public class Project implements Serializable, Iterable<Task> {
     public String name;
-
-
     public Repository<Task> taskRepository;
-
-
     public Map<String, Task> tasksById;
-
-
     public Set<String> uniqueDeadlines;
-
-
     public Queue<Task> urgentQueue;
+
+    private ProjectState state;
+    private transient List<ProjectObserver> observers;
 
     public Project(String name) {
         this.name = name;
@@ -22,8 +17,9 @@ public class Project implements Serializable, Iterable<Task> {
         this.tasksById = new HashMap<>();
         this.uniqueDeadlines = new HashSet<>();
         this.urgentQueue = new ArrayDeque<>();
+        this.state = new ActiveProjectState();
+        this.observers = new ArrayList<>();
     }
-
 
     public Project(Project original, boolean isShallow) {
         this.name = original.name + " (Поверхнева копія)";
@@ -31,8 +27,9 @@ public class Project implements Serializable, Iterable<Task> {
         this.tasksById = original.tasksById;
         this.uniqueDeadlines = original.uniqueDeadlines;
         this.urgentQueue = original.urgentQueue;
+        this.state = original.getState();
+        this.observers = new ArrayList<>();
     }
-
 
     public Project(Project original) {
         this.name = original.name + " (Глибока копія)";
@@ -40,22 +37,79 @@ public class Project implements Serializable, Iterable<Task> {
         this.tasksById = new HashMap<>();
         this.uniqueDeadlines = new HashSet<>();
         this.urgentQueue = new ArrayDeque<>();
+        this.state = new ActiveProjectState();
+        this.observers = new ArrayList<>();
 
         for (Task t : original.taskRepository.getAll()) {
             this.addTask(t.cloneTask());
         }
     }
 
+    public ProjectState getState() {
+        if (state == null) {
+            state = new ActiveProjectState();
+        }
+        return state;
+    }
+
+    public void setState(ProjectState state) {
+        this.state = state;
+    }
+
+    public void nextState() {
+        getState().next(this);
+    }
+
+    public void prevState() {
+        getState().prev(this);
+    }
+
+    public String getStateName() {
+        return getState().getName();
+    }
+
+    private List<ProjectObserver> getObservers() {
+        if (observers == null) {
+            observers = new ArrayList<>();
+        }
+        return observers;
+    }
+
+    public void addObserver(ProjectObserver observer) {
+        if (!getObservers().contains(observer)) {
+            getObservers().add(observer);
+        }
+    }
+
+    public void removeObserver(ProjectObserver observer) {
+        getObservers().remove(observer);
+    }
+
+    public void notifyObservers(String event, Task task) {
+        for (ProjectObserver observer : getObservers()) {
+            observer.onTaskEvent(event, task);
+        }
+    }
+
     public void addTask(Task task) {
+        if (!getState().canModify()) {
+            System.out.println("Неможливо додати завдання: проєкт у стані '" + getStateName() + "'.");
+            return;
+        }
         this.taskRepository.add(task);
         this.tasksById.put(task.getId(), task);
         this.uniqueDeadlines.add(task.deadline);
         if (task instanceof UrgentTask) {
             this.urgentQueue.offer(task);
         }
+        notifyObservers("Додано завдання", task);
     }
 
     public void removeTask(int index) throws TaskNotFoundException {
+        if (!getState().canModify()) {
+            System.out.println("Неможливо видалити завдання: проєкт у стані '" + getStateName() + "'.");
+            return;
+        }
         if (index < 0 || index >= taskRepository.getAll().size()) {
             throw new TaskNotFoundException("Помилка: Завдання з номером " + (index + 1) + " не знайдено в базі!", index + 1);
         }
@@ -65,11 +119,27 @@ public class Project implements Serializable, Iterable<Task> {
         tasksById.remove(taskToRemove.getId());
         urgentQueue.remove(taskToRemove);
 
-
         uniqueDeadlines.clear();
         for (Task t : taskRepository.getAll()) {
             uniqueDeadlines.add(t.deadline);
         }
+        notifyObservers("Видалено завдання", taskToRemove);
+    }
+
+    public void changeTaskState(Task task, boolean forward) {
+        if (!getState().canModify()) {
+            System.out.println("Неможливо змінити статус: проєкт у стані '" + getStateName() + "'.");
+            return;
+        }
+        if (forward) {
+            task.nextState();
+        } else {
+            task.prevState();
+        }
+        notifyObservers("Змінено стан (" + task.getStateName() + ")", task);
+    }
+    public List<Task> filterTasks(FilterStrategy strategy) {
+        return strategy.filter(taskRepository.getAll());
     }
 
     public Optional<Task> findTaskByTitle(String title) {
@@ -81,16 +151,13 @@ public class Project implements Serializable, Iterable<Task> {
         return Optional.empty();
     }
 
-
     public Optional<Task> findTaskById(String id) {
         return Optional.ofNullable(tasksById.get(id));
     }
 
     public Optional<Task> findFirstUrgentTask() {
-
         return Optional.ofNullable(urgentQueue.peek());
     }
-
 
     @Override
     public Iterator<Task> iterator() {

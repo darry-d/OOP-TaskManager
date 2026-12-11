@@ -35,6 +35,11 @@ public class Main {
         if (myProject == null) {
             myProject = new Project("Головний проєкт");
         }
+        ConsoleObserver consoleObserver = new ConsoleObserver();
+        LoggerObserver loggerObserver = new LoggerObserver();
+        myProject.addObserver(consoleObserver);
+        myProject.addObserver(loggerObserver);
+        boolean consoleNotifyOn = true;
 
         boolean isRunning = true;
 
@@ -63,6 +68,10 @@ public class Main {
             System.out.println("[22] Бенчмарк: ArrayList vs LinkedList");
             System.out.println("[23] Продублювати завдання (Прототип)");
             System.out.println("[24] Перевірити потокостійкого Одинака (Singleton)");
+            System.out.println("[25] Змінити стан завдання (Стан)");
+            System.out.println("[26] Змінити стан проєкту (Стан)");
+            System.out.println("[27] Фільтрація завдань (Стратегія)");
+            System.out.println("[28] Увімкнути/вимкнути сповіщення (Спостерігач)");
             System.out.print("Оберіть дію: ");
 
             String choice = scanner.nextLine().trim();
@@ -74,6 +83,10 @@ public class Main {
 
                     break;
                 case "2":
+                    if (!myProject.getState().canModify()) {
+                        System.out.println("Неможливо додати завдання: проєкт у стані '" + myProject.getStateName() + "'.");
+                        break;
+                    }
                     try {
                         String title = "";
                         boolean isTitleValid = false;
@@ -161,6 +174,10 @@ public class Main {
                     }
                     break;
                 case "4":
+                    if (!myProject.getState().canModify()) {
+                        System.out.println("Неможливо додати завдання: проєкт у стані '" + myProject.getStateName() + "'.");
+                        break;
+                    }
                     System.out.print("Введіть номер завдання для видалення: ");
                     try {
                         int deleteIndex = Integer.parseInt(scanner.nextLine()) - 1;
@@ -593,6 +610,97 @@ public class Main {
                     System.out.println("Потік 1 отримав об'єкт: " + System.identityHashCode(refs[0]));
                     System.out.println("Потік 2 отримав об'єкт: " + System.identityHashCode(refs[1]));
                     System.out.println("Це один і той самий екземпляр: " + (refs[0] == refs[1] && refs[0] == logger));
+                    break;
+                case "25":
+                    if (myProject.taskRepository.getAll().isEmpty()) {
+                        System.out.println("Список порожній.");
+                        break;
+                    }
+                    List<Task> allTasks = myProject.taskRepository.getAll();
+                    for (int i = 0; i < allTasks.size(); i++) {
+                        Task t = allTasks.get(i);
+                        System.out.println((i + 1) + ". " + t.title + " [" + t.getStateName() + "]");
+                    }
+                    System.out.print("Введіть номер завдання: ");
+                    try {
+                        int stIndex = Integer.parseInt(scanner.nextLine()) - 1;
+                        if (stIndex < 0 || stIndex >= allTasks.size()) {
+                            System.out.println("Невірний номер.");
+                            break;
+                        }
+                        System.out.print("[1] Наступний етап, [2] Попередній етап: ");
+                        String dir = scanner.nextLine();
+                        if (dir.equals("1")) {
+                            myProject.changeTaskState(allTasks.get(stIndex), true);
+                        } else if (dir.equals("2")) {
+                            myProject.changeTaskState(allTasks.get(stIndex), false);
+                        } else {
+                            System.out.println("Невірний вибір.");
+                        }
+                    } catch (NumberFormatException e) {
+                        System.out.println("Будь ласка, введіть число.");
+                    }
+                    break;
+
+                case "26":
+                    System.out.println("Поточний стан проєкту: " + myProject.getStateName());
+                    System.out.print("[1] Наступний стан, [2] Попередній стан: ");
+                    String projDir = scanner.nextLine();
+                    if (projDir.equals("1")) {
+                        myProject.nextState();
+                    } else if (projDir.equals("2")) {
+                        myProject.prevState();
+                    } else {
+                        System.out.println("Невірний вибір.");
+                    }
+                    break;
+
+                case "27":
+                    if (myProject.taskRepository.getAll().isEmpty()) {
+                        System.out.println("Список порожній.");
+                        break;
+                    }
+                    System.out.println("Оберіть стратегію фільтрації:");
+                    System.out.println("[1] Тільки термінові");
+                    System.out.println("[2] Тільки невиконані");
+                    System.out.println("[3] Пошук за ключовим словом");
+                    System.out.print("Вибір: ");
+                    String stratChoice = scanner.nextLine();
+
+                    FilterStrategy strategy;
+                    if (stratChoice.equals("1")) {
+                        strategy = new UrgentFilterStrategy();
+                    } else if (stratChoice.equals("2")) {
+                        strategy = new IncompleteFilterStrategy();
+                    } else if (stratChoice.equals("3")) {
+                        System.out.print("Введіть слово для пошуку: ");
+                        strategy = new KeywordFilterStrategy(scanner.nextLine());
+                    } else {
+                        System.out.println("Невірний вибір.");
+                        break;
+                    }
+
+                    List<Task> filtered = myProject.filterTasks(strategy);
+                    if (filtered.isEmpty()) {
+                        System.out.println("За цим фільтром нічого не знайдено.");
+                    } else {
+                        System.out.println("--- Результат фільтрації ---");
+                        for (Task t : filtered) {
+                            System.out.println("- [" + t.getStateName() + "] " + t.getTaskType() + ": " + t.title + " (" + t.deadline + ")");
+                        }
+                    }
+                    break;
+
+                case "28":
+                    if (consoleNotifyOn) {
+                        myProject.removeObserver(consoleObserver);
+                        consoleNotifyOn = false;
+                        System.out.println("Консольні сповіщення вимкнено.");
+                    } else {
+                        myProject.addObserver(consoleObserver);
+                        consoleNotifyOn = true;
+                        System.out.println("Консольні сповіщення увімкнено.");
+                    }
                     break;
                 default:
                     System.out.println("Невідома команда. Спробуйте ще раз.");
